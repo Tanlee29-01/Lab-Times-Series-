@@ -34,7 +34,7 @@ Nếu phân tích trực tiếp trên dữ liệu thô bị khuyết (`NaN`) ho�
 > *Ghi chú thiết kế:* Các kiểm tra nhanh như `head()`, `info()`, `isna().sum()`, giá trị Z-score/IQR của outlier được in ra stdout/notebook và trích dẫn trực tiếp trong `outputs/report.md`, không xuất file bảng rời nhằm tránh dư thừa cho tập dữ liệu nhỏ.
 
 ### 1.5. Technical Constraints
-* **Ngôn ngữ & Thư viện:** Python 3.x với bộ thư viện khoa học dữ liệu tiêu chuẩn (`pandas`, `numpy`, `matplotlib`, `seaborn`, `statsmodels`).
+* **Ngôn ngữ & Thư viện:** Python 3.x với bộ thư viện khoa học dữ liệu tiêu chuẩn (`pandas`, `numpy`, `matplotlib`, `seaborn`, `statsmodels`) và `pytest` cho kiểm thử tự động.
 * **Bảo toàn thứ tự thời gian:** Không xáo trộn dữ liệu (no shuffle). Cột `Month` phải chuyển sang `datetime64`, sắp xếp tăng dần và đặt làm `Index` với tần suất tháng đều nhau.
 * **Tính tái lập (Reproducibility):** Cố định random seed (`np.random.seed(42)`) khi tạo dữ liệu `NaN` giả lập và chuỗi White Noise 1000 điểm.
 * **Quy tắc tiền xử lý chuỗi thời gian:**
@@ -58,7 +58,7 @@ Bài làm được đánh giá đạt yêu cầu khi thỏa mãn toàn bộ tiê
 | **Phân tích ACF/PACF** | Bài tập 1 | Có bước xem trước dữ liệu (`head`, `info`, `plot`); tính và vẽ ACF/PACF đến `40 lags`; trả lời rõ 3 ý: mức độ tự tương quan, biểu hiện xu hướng/mùa vụ và các lag quan trọng nhất. |
 | **Kiểm tra White Noise** | Bài tập 2 | Sinh đúng `1000` điểm White Noise bằng NumPy; vẽ ACF và kiểm tra các lag so với ngưỡng tin cậy `95%`; so sánh trực quan ACF White Noise vs. ACF AirPassengers; viết đủ **5 dòng** mô tả sự khác biệt. |
 | **Báo cáo tổng hợp** | Bài tập 6 | `outputs/report.md` (hoặc `.pdf`/`.ipynb`) đủ **7 mục**: (1) Mô tả dataset, (2) Kiểm tra ACF/PACF, (3) Kiểm tra white noise, (4) Phân rã chuỗi, (5) Vấn đề chất lượng dữ liệu, (6) Ý nghĩa trực quan hóa, (7) Kết luận dữ liệu có phù hợp để dự báo không. |
-| **Kỹ thuật & Tái lập** | Toàn bộ | Pipeline chạy xuyên suốt không lỗi từ `data/raw/` đến `outputs/figures/` và `data/processed/airpassengers_clean.csv`; mã nguồn tách module rõ ràng, biểu đồ có đầy đủ tiêu đề, nhãn trục, chú giải và dễ đọc. |
+| **Kỹ thuật & Tái lập** | Toàn bộ | Pipeline chạy xuyên suốt không lỗi từ `data/raw/` đến `outputs/figures/` và `data/processed/airpassengers_clean.csv`; mã nguồn tách module rõ ràng, biểu đồ có đầy đủ tiêu đề, nhãn trục, chú giải và dễ đọc; toàn bộ bộ test trong `tests/` chạy pass (`pytest`). |
 
 ---
 
@@ -124,6 +124,7 @@ Hệ thống được thiết kế theo kiến trúc pipeline tuyến tính gồ
 
 ```text
 lab1-time-series-eda/
+├── AGENTS.md                            # Quy chuẩn & role viết code cho AI/team (<= 200 dòng/file, docstring I/O)
 ├── data/
 │   ├── raw/
 │   │   └── AirPassengers.csv       # Dữ liệu gốc AirPassengers (1949–1960)
@@ -131,7 +132,12 @@ lab1-time-series-eda/
 │       └── airpassengers_clean.csv      # Chuỗi sạch sau xử lý missing (BT4)
 |
 │── docs/ 
-│   └── lab1_description.md              # Tài liệu mô tả Lab 1
+│   ├── lab1_description.md              # Tài liệu mô tả tổng quan Lab 1
+│   ├── data_loader.md                   # Đặc tả kỹ thuật module data_loader (BT1 bước 1)
+│   ├── data_quality.md                  # Đặc tả kỹ thuật module data_quality (BT4)
+│   ├── visualization.md                 # Đặc tả kỹ thuật module visualization (BT5)
+│   ├── decomposition.md                 # Đặc tả kỹ thuật module decomposition (BT3)
+│   └── autocorrelation.md               # Đặc tả kỹ thuật module autocorrelation (BT1, BT2)
 │
 ├── notebooks/                           
 │   ├── bt1_acf_pacf.ipynb               # BT1: Tải dữ liệu sơ bộ, tính & phân tích ACF/PACF (40 lags)
@@ -162,6 +168,12 @@ lab1-time-series-eda/
 │   │   ├── 09_acf_white_noise.png
 │   │   └── 10_acf_comparison.png
 │   └── report.md                        # Báo cáo tổng hợp 7 mục (BT6)
+├── tests/
+│   ├── test_data_loader.py              # Kiểm tra nạp CSV, DatetimeIndex tăng dần, freq='MS', đủ 144 dòng
+│   ├── test_data_quality.py             # Kiểm tra không mutate df gốc, NaN giả lập, ffill/interpolation, outliers
+│   ├── test_decomposition.py            # Kiểm tra đủ 4 thành phần (Observed, Trend, Seasonal, Residual), period=12
+│   ├── test_autocorrelation.py          # Kiểm tra ACF/PACF đủ 40 lags, White Noise 1000 điểm tái lập với seed=42
+│   └── test_pipeline.py                 # Smoke test: chạy pipeline tạo đủ airpassengers_clean.csv & 11 biểu đồ
 ├── main.py                              # Entry point chạy toàn bộ pipeline
 └── requirements.txt                     # Danh sách thư viện Python cần thiết
 ```
