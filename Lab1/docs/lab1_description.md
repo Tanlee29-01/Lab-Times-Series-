@@ -171,6 +171,7 @@ lab1-time-series-eda/
 ├── tests/
 │   ├── test_data_loader.py              # Kiểm tra nạp CSV, DatetimeIndex tăng dần, freq='MS', đủ 144 dòng
 │   ├── test_data_quality.py             # Kiểm tra không mutate df gốc, NaN giả lập, ffill/interpolation, outliers
+│   ├── test_visualization.py            # Kiểm tra xuất đủ 3 biểu đồ BT5 (04..06) ở dpi=150 và không mutate df gốc
 │   ├── test_decomposition.py            # Kiểm tra đủ 4 thành phần (Observed, Trend, Seasonal, Residual), period=12
 │   ├── test_autocorrelation.py          # Kiểm tra ACF/PACF đủ 40 lags, White Noise 1000 điểm tái lập với seed=42
 │   └── test_pipeline.py                 # Smoke test: chạy pipeline tạo đủ airpassengers_clean.csv & 11 biểu đồ
