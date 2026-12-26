@@ -6,26 +6,48 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-from src.config import FIG_DPI, WINDOW
+from src.config import DATE_COL, FIG_DPI, TARGET_COL, WINDOW
 
 
 def _resolve_series(df: pd.DataFrame) -> pd.Series:
     """Trích chuỗi giá trị theo thời gian từ df sạch mà không làm đổi df gốc.
 
-    - Input:
-        + df (pd.DataFrame): DataFrame chuỗi thời gian sạch (DatetimeIndex hoặc cột ngày/giá trị).
-    - Output:
-        + pd.Series: Chuỗi số đã sắp xếp theo thời gian trên bản sao (không mutate df).
+    Args:
+        df: DataFrame chuỗi thời gian sạch (DatetimeIndex hoặc cột ngày/giá trị).
+
+    Returns:
+        Chuỗi số đã sắp xếp theo thời gian trên bản sao (không mutate df).
     """
     data = df.copy()
+    value_candidates = [TARGET_COL, "Passengers"]
+    date_candidates = [DATE_COL, "Month"]
+
     if isinstance(data.index, pd.DatetimeIndex):
-        series = data.iloc[:, 0] if data.shape[1] == 1 else data["Passengers"]
+        value_col = next((c for c in value_candidates if c in data.columns), None)
+        if value_col is not None:
+            series = data[value_col]
+        elif data.shape[1] == 1:
+            series = data.iloc[:, 0]
+        else:
+            raise KeyError(
+                f"Không tìm thấy cột {TARGET_COL!r} (hoặc fallback 'Passengers') trong df."
+            )
         idx = data.index
     else:
-        date_col = "Month" if "Month" in data.columns else data.columns[0]
-        value_col = "Passengers" if "Passengers" in data.columns else data.columns[1]
+        date_col = next((c for c in date_candidates if c in data.columns), None)
+        if date_col is None:
+            date_col = data.columns[0]
+        value_col = next((c for c in value_candidates if c in data.columns), None)
+        if value_col is None:
+            if data.shape[1] >= 2:
+                value_col = data.columns[1]
+            else:
+                raise KeyError(
+                    f"Không tìm thấy cột {TARGET_COL!r} (hoặc fallback 'Passengers') trong df."
+                )
         idx = pd.to_datetime(data[date_col])
         series = data[value_col]
+
     out = pd.Series(pd.to_numeric(series, errors="coerce").to_numpy(), index=idx)
     return out.sort_index()
 
@@ -33,12 +55,13 @@ def _resolve_series(df: pd.DataFrame) -> pd.Series:
 def _finalize_plot(fig: plt.Figure, save_path: Path | None, show: bool) -> None:
     """Căn chỉnh bố cục, lưu ảnh đúng FIG_DPI (nếu có) và đóng figure khi show=False.
 
-    - Input:
-        + fig (plt.Figure): Đối tượng biểu đồ cần xuất.
-        + save_path (Path | None): Đường dẫn tệp PNG đầu ra; bỏ qua nếu là None.
-        + show (bool): Hiển thị biểu đồ nếu True; đóng figure nếu False.
-    - Output:
-        + None: Tự tạo thư mục cha nếu cần, lưu PNG với dpi=FIG_DPI và giải phóng bộ nhớ.
+    Args:
+        fig: Đối tượng biểu đồ cần xuất.
+        save_path: Đường dẫn tệp PNG đầu ra; bỏ qua nếu là None.
+        show: Hiển thị biểu đồ nếu True; đóng figure nếu False.
+
+    Returns:
+        None.
     """
     fig.tight_layout()
     if save_path is not None:
@@ -57,29 +80,34 @@ def plot_line_and_rolling(
     save_path: Path | None = None,
     show: bool = False,
 ) -> None:
-    """Vẽ line chart toàn bộ chuỗi kèm Rolling Mean và Rolling Std (04_line_rolling.png).
+    """Vẽ line chart chuỗi gốc + Rolling Mean và subplot Rolling Std (04_line_rolling.png).
 
-    - Input:
-        + df (pd.DataFrame): DataFrame chuỗi thời gian sạch (không bị thay đổi).
-        + window (int): Kích thước cửa sổ trượt theo tháng (mặc định WINDOW=12).
-        + save_path (Path | None): Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
-        + show (bool): Hiển thị biểu đồ nếu True; đóng figure nếu False.
-    - Output:
-        + None: Lưu biểu đồ vào save_path (nếu có) với dpi=FIG_DPI.
+    Args:
+        df: DataFrame chuỗi thời gian sạch (không bị thay đổi).
+        window: Kích thước cửa sổ trượt theo tháng (mặc định WINDOW=12).
+        save_path: Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
+        show: Hiển thị biểu đồ nếu True; đóng figure nếu False.
+
+    Returns:
+        None.
     """
     series = _resolve_series(df)
     rolling_mean = series.rolling(window=window).mean()
     rolling_std = series.rolling(window=window).std()
 
-    fig, ax = plt.subplots(figsize=(12, 5))
-    ax.plot(series.index, series.values, label="Passengers", linewidth=1.8)
-    ax.plot(rolling_mean.index, rolling_mean.values, label=f"Rolling Mean ({window})", linewidth=2)
-    ax.plot(rolling_std.index, rolling_std.values, label=f"Rolling Std ({window})", linestyle="--")
-    ax.set_title("AirPassengers: Line Plot with Rolling Mean & Std")
-    ax.set_xlabel("Date")
-    ax.set_ylabel("Passengers")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
+    fig, (ax_top, ax_bot) = plt.subplots(2, 1, figsize=(12, 7), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
+    ax_top.plot(series.index, series.values, label=TARGET_COL, linewidth=1.8)
+    ax_top.plot(rolling_mean.index, rolling_mean.values, label=f"Rolling Mean ({window})", linewidth=2)
+    ax_top.set_title("AirPassengers: Line Plot with Rolling Mean & Std")
+    ax_top.set_ylabel(TARGET_COL)
+    ax_top.legend()
+    ax_top.grid(True, alpha=0.3)
+
+    ax_bot.plot(rolling_std.index, rolling_std.values, label=f"Rolling Std ({window})", linestyle="--", color="tab:orange")
+    ax_bot.set_xlabel("Date")
+    ax_bot.set_ylabel("Rolling Std")
+    ax_bot.legend()
+    ax_bot.grid(True, alpha=0.3)
     _finalize_plot(fig, save_path, show)
 
 
@@ -90,12 +118,13 @@ def plot_seasonal(
 ) -> None:
     """Vẽ biểu đồ mùa vụ theo 12 tháng qua từng năm (05_seasonal_plot.png).
 
-    - Input:
-        + df (pd.DataFrame): DataFrame chuỗi thời gian sạch (không bị thay đổi).
-        + save_path (Path | None): Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
-        + show (bool): Hiển thị biểu đồ nếu True; đóng figure nếu False.
-    - Output:
-        + None: Lưu biểu đồ vào save_path (nếu có) với dpi=FIG_DPI.
+    Args:
+        df: DataFrame chuỗi thời gian sạch (không bị thay đổi).
+        save_path: Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
+        show: Hiển thị biểu đồ nếu True; đóng figure nếu False.
+
+    Returns:
+        None.
     """
     series = _resolve_series(df)
     frame = pd.DataFrame({"year": series.index.year, "month": series.index.month, "value": series.values})
@@ -107,7 +136,7 @@ def plot_seasonal(
 
     ax.set_title("Seasonal Plot by Year (AirPassengers)")
     ax.set_xlabel("Month")
-    ax.set_ylabel("Passengers")
+    ax.set_ylabel(TARGET_COL)
     ax.set_xticks(range(1, 13))
     ax.legend(title="Year", bbox_to_anchor=(1.02, 1), loc="upper left")
     ax.grid(True, alpha=0.3)
@@ -121,12 +150,13 @@ def plot_seasonality_heatmap(
 ) -> None:
     """Vẽ heatmap seasonality theo ma trận tháng x năm (06_seasonality_heatmap.png).
 
-    - Input:
-        + df (pd.DataFrame): DataFrame chuỗi thời gian sạch (không bị thay đổi).
-        + save_path (Path | None): Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
-        + show (bool): Hiển thị biểu đồ nếu True; đóng figure nếu False.
-    - Output:
-        + None: Lưu biểu đồ vào save_path (nếu có) với dpi=FIG_DPI.
+    Args:
+        df: DataFrame chuỗi thời gian sạch (không bị thay đổi).
+        save_path: Đường dẫn lưu tệp PNG; bỏ qua nếu là None.
+        show: Hiển thị biểu đồ nếu True; đóng figure nếu False.
+
+    Returns:
+        None.
     """
     series = _resolve_series(df)
     frame = pd.DataFrame({"month": series.index.month, "year": series.index.year, "value": series.values})
