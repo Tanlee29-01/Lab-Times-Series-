@@ -32,4 +32,5 @@ def ensure_directories() -> None:
     Returns:
         None: Tạo thư mục nếu chưa tồn tại (tác dụng phụ trên hệ thống tệp).
     """
-    raise NotImplementedError("TODO: Tạo các thư mục đầu ra cần thiết bằng Path.mkdir.")
+    for directory in (RAW_PATH.parent, CLEAN_PATH.parent, FIG_DIR, REPORT_PATH.parent):
+        directory.mkdir(parents=True, exist_ok=True)
