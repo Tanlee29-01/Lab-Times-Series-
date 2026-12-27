@@ -5,8 +5,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from statsmodels.graphics.tsaplots import plot_acf
-from statsmodels.tsa.stattools import acf
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from statsmodels.tsa.stattools import acf, pacf
 
 from src.config import FIG_DPI, TARGET_COL
 
@@ -114,3 +114,80 @@ def finalize_figure(fig: plt.Figure, save_path: Path | None, show: bool) -> None
         plt.show()
     else:
         plt.close(fig)
+
+
+def calc_acf_pacf_arrays(
+    values: np.ndarray,
+    lags: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Tính cặp mảng ACF và PACF (method='ywm') đến độ trễ lags trên mảng 1 chiều.
+
+    Args:
+        values (np.ndarray): Mảng 1 chiều kiểu float không chứa NaN.
+        lags (int): Số độ trễ tối đa cần tính (1 <= lags < len(values) // 2).
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: Cặp mảng (acf_vals, pacf_vals) dài lags + 1.
+    """
+    if lags < 1 or lags >= len(values) // 2:
+        raise ValueError("Tham số lags phải >= 1 và nhỏ hơn một nửa độ dài chuỗi.")
+    acf_vals = np.asarray(acf(values, nlags=lags, fft=False), dtype=float)
+    pacf_vals = np.asarray(pacf(values, nlags=lags, method="ywm"), dtype=float)
+    return acf_vals, pacf_vals
+
+
+def draw_bt1_acf_pacf(
+    values: np.ndarray,
+    lags: int,
+    save_path: Path | None,
+    show: bool,
+) -> None:
+    """Vẽ biểu đồ 2 tầng ACF và PACF cho BT1 kèm ngưỡng tin cậy 95% và chú thích lag nổi bật.
+
+    Args:
+        values (np.ndarray): Mảng 1 chiều chuỗi AirPassengers sạch không chứa NaN.
+        lags (int): Số độ trễ hiển thị (mặc định 40).
+        save_path (Path | None): Đường dẫn tệp PNG đầu ra; bỏ qua nếu là None.
+        show (bool): Hiển thị biểu đồ nếu True; đóng figure nếu False.
+
+    Returns:
+        None: Lưu biểu đồ 08_acf_pacf_airpassengers.png vào save_path (nếu có).
+    """
+    acf_vals, pacf_vals = calc_acf_pacf_arrays(values, lags)
+    ci = float(1.96 / np.sqrt(len(values)))
+    acf_ex = [k for k in range(1, lags + 1) if abs(acf_vals[k]) > ci]
+    pacf_ex = [k for k in range(1, lags + 1) if abs(pacf_vals[k]) > ci]
+    fig, (ax_a, ax_p) = plt.subplots(2, 1, figsize=(13.0, 8.8))
+
+    plot_acf(values, lags=lags, alpha=0.05, bartlett_confint=True, ax=ax_a, title=f"Hàm Tự tương quan (ACF) — AirPassengers ({lags} lags, 95% CI)")
+    ax_a.axhline(ci, color="#2c3e50", ls="--", lw=1.0, alpha=0.75, label=f"Ngưỡng 95% CI giả thuyết WN (±{ci:.4f})")
+    ax_a.axhline(-ci, color="#2c3e50", ls="--", lw=1.0, alpha=0.75)
+    peaks = [k for k in (1, 12, 24, 36) if k <= lags]
+    if peaks:
+        ax_a.scatter(peaks, [acf_vals[k] for k in peaks], color="#d95f02", s=58, zorder=6, edgecolor="black", label="Lag nổi bật (Lag 1 & đỉnh mùa vụ 12, 24, 36)")
+        for k in peaks:
+            dx, dy = (2.2, 0.08) if k == 1 else (0.0, 0.14)
+            ax_a.annotate(f"Lag {k}\n({acf_vals[k]:+.2f})", xy=(k, acf_vals[k]), xytext=(k + dx, acf_vals[k] + dy), ha="center", fontsize=8.6, fontweight="bold", color="#a63603", arrowprops={"arrowstyle": "->", "color": "#d95f02", "lw": 0.95})
+    ax_a.set(xlim=(-1, lags + 1.5), ylim=(-0.32, 1.18), xlabel="Độ trễ (Lag — tháng)", ylabel="Hệ số ACF")
+    ax_a.set_xticks(range(0, lags + 1, 2))
+    ax_a.legend(loc="upper right", frameon=True, fontsize=9)
+    ax_a.grid(True, ls=":", alpha=0.55)
+    ax_a.text(0.53, 0.96, f"Vượt 95% CI (WN null): {len(acf_ex)}/{lags} ({len(acf_ex) / lags * 100:.0f}%)\nACF(1)={acf_vals[1]:+.4f} | ACF({lags})={acf_vals[lags]:+.4f}", transform=ax_a.transAxes, ha="center", va="top", fontsize=8.6, bbox={"boxstyle": "round,pad=0.36", "facecolor": "white", "alpha": 0.92, "edgecolor": "#cccccc"})
+
+    plot_pacf(values, lags=lags, alpha=0.05, method="ywm", ax=ax_p, title=f"Hàm Tự tương quan riêng phần (PACF, method='ywm') — AirPassengers ({lags} lags, 95% CI)")
+    ax_p.axhline(ci, color="#2c3e50", ls="--", lw=1.0, alpha=0.75, label=f"Ngưỡng 95% CI (±{ci:.4f})")
+    ax_p.axhline(-ci, color="#2c3e50", ls="--", lw=1.0, alpha=0.75)
+    if pacf_ex:
+        ax_p.scatter(pacf_ex, [pacf_vals[k] for k in pacf_ex], color="#d62728", s=58, zorder=6, edgecolor="black", label=f"PACF vượt 95% CI: {len(pacf_ex)}/{lags} lags ({pacf_ex})")
+        top_p = sorted(pacf_ex, key=lambda k: abs(pacf_vals[k]), reverse=True)[:6]
+        for idx, k in enumerate(sorted(top_p)):
+            val = pacf_vals[k]
+            dx = 2.6 if k == 1 else (3.0 if k == 13 else (-1.4 if idx % 2 == 0 else 1.8))
+            dy = 0.06 if k == 1 else (-0.08 if k == 13 else (0.20 if val > 0 else -0.22))
+            ax_p.annotate(f"Lag {k} ({val:+.2f})", xy=(k, val), xytext=(k + dx, val + dy), ha="center", fontsize=8.5, fontweight="bold", color="#922b21", arrowprops={"arrowstyle": "->", "color": "#d62728", "lw": 0.95})
+    ax_p.set(xlim=(-1, lags + 1.5), ylim=(-0.72, 1.18), xlabel="Độ trễ (Lag — tháng)", ylabel="Hệ số PACF")
+    ax_p.set_xticks(range(0, lags + 1, 2))
+    ax_p.legend(loc="upper right", frameon=True, fontsize=9)
+    ax_p.grid(True, ls=":", alpha=0.55)
+    fig.suptitle(f"Phân tích ACF & PACF của chuỗi AirPassengers ({lags} lags, độ tin cậy 95%)", fontsize=13.5, fontweight="bold", y=0.995)
+    finalize_figure(fig, save_path, show)

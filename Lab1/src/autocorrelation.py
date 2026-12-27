@@ -6,7 +6,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src._acf_helpers import calc_acf_and_exceed, draw_acf_panel, extract_values, finalize_figure
+from src._acf_helpers import (
+    calc_acf_and_exceed,
+    calc_acf_pacf_arrays,
+    draw_acf_panel,
+    draw_bt1_acf_pacf,
+    extract_values,
+    finalize_figure,
+)
 from src.config import LAGS, SEED, WN_SIZE
 
 
@@ -23,7 +30,7 @@ def compute_acf_pacf(
     Returns:
         tuple[np.ndarray, np.ndarray]: Cặp mảng (acf_vals, pacf_vals) dài lags + 1.
     """
-    raise NotImplementedError("TODO: Tính acf và pacf bằng statsmodels.tsa.stattools.")
+    return calc_acf_pacf_arrays(extract_values(series), lags)
 
 
 def plot_acf_pacf(
@@ -43,7 +50,7 @@ def plot_acf_pacf(
     Returns:
         None: Lưu biểu đồ vào save_path (nếu có) với dpi=FIG_DPI.
     """
-    raise NotImplementedError("TODO: Vẽ ACF và PACF đến 40 lags.")
+    draw_bt1_acf_pacf(extract_values(series), lags, save_path, show)
 
 
 def generate_white_noise(size: int = WN_SIZE, seed: int = SEED) -> np.ndarray:
