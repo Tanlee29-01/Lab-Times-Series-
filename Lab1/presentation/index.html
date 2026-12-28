@@ -457,12 +457,12 @@
     const img = (f, cap) => ({ f, cap });
     const SLIDES = [
       {
-        sec: "open", type: "title", owner: "Lê Minh Tân (Leader)", title: "Lab 1: Khám phá & Làm sạch chuỗi thời gian",
+        sec: "open", type: "title", owner: "Lê Minh Tân", title: "Lab 1: Khám phá & Làm sạch chuỗi thời gian",
         sub: "Bộ dữ liệu AirPassengers (1949–1960) · Chương 2 – Phân tích chuỗi thời gian",
         stats: [["144", "quan sát theo tháng"], ["104 → 622", "nghìn hành khách"], ["5", "bài tập BT1→BT5"]]
       },
       {
-        sec: "open", title: "Dữ liệu gốc AirPassengers", owner: "Lê Minh Tân (Leader)",
+        sec: "open", title: "Dữ liệu gốc AirPassengers", owner: "Lê Minh Tân",
         bullets: ["<b>144 tháng</b> liên tục, 1949-01 → 1960-12, tần suất <b>MS</b>, không NaN, không trùng, không âm",
           "Thấp nhất <b>104</b> (1949-11) → cao nhất <b>622</b> (1960-07), gấp <b>5.98 lần</b>",
           "Mean <b>280.30</b>, Std <b>119.97</b> (CV 42.8%) → xu hướng tăng + mùa vụ rất rõ",],
@@ -631,7 +631,7 @@ sns.heatmap(pivot, annot=True, fmt=".0f",
 
       // ---- Kết luận
       {
-        sec: "end", type: "end", title: "Kết luận: dữ liệu có phù hợp để dự báo không?", owner: "Lê Minh Tân (Leader)",
+        sec: "end", type: "end", title: "Kết luận: dữ liệu có phù hợp để dự báo không?", owner: "Lê Quốc Thái",
         table: {
           head: ["Nguyên nhân", "Bằng chứng ngắn gọn", "Đánh giá"], rows: [
             ["Dữ liệu sạch, liên tục", "144 tháng, 0 NaN; Interpolation giảm 48.4% MAE; Rolling bắt 4/4 spike", "<span class='good'>Đạt chuẩn</span>"],
