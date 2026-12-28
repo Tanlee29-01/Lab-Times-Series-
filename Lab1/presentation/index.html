@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 1 — Phân tích chuỗi thời gian AirPassengers</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a31;
+      --panel2: #18223f;
+      --line: #27325a;
+      --txt: #e6ebff;
+      --mut: #97a3c7;
+      --acc: #6ea8ff;
+      --ok: #4ade80;
+      --warn: #fbbf24
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--txt);
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      overflow: hidden
+    }
+
+    #timeline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 20px;
+      background: rgba(11, 16, 32, .92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      z-index: 10
+    }
+
+    #timeline .brand {
+      font-weight: 700;
+      margin-right: 14px;
+      color: var(--acc);
+      white-space: nowrap
+    }
+
+    .tl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0
+    }
+
+    .node {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      position: relative;
+      min-width: 0
+    }
+
+    .node .dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--panel2);
+      border: 2px solid var(--line);
+      transition: .3s;
+      z-index: 2
+    }
+
+    .node .lbl {
+      font-size: 11px;
+      color: var(--mut);
+      white-space: nowrap;
+      transition: .3s
+    }
+
+    .node::before {
+      content: "";
+      position: absolute;
+      top: 7px;
+      left: -50%;
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+      z-index: 1
+    }
+
+    .node:first-child::before {
+      display: none
+    }
+
+    .node.done::before {
+      background: var(--c)
+    }
+
+    .node.done .dot {
+      background: var(--c);
+      border-color: var(--c)
+    }
+
+    .node.active .dot {
+      background: var(--c);
+      border-color: #fff;
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 30%, transparent);
+      transform: scale(1.2)
+    }
+
+    .node.active .lbl {
+      color: #fff;
+      font-weight: 700
+    }
+
+    .node:hover .lbl {
+      color: #fff
+    }
+
+    #progress {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--acc), var(--ok));
+      transition: width .4s;
+      z-index: 10
+    }
+
+    #stage {
+      position: fixed;
+      inset: 64px 0 4px 0
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 28px 56px 56px;
+      display: none;
+      flex-direction: column;
+      gap: 18px;
+      opacity: 0;
+      transform: translateX(30px);
+      transition: opacity .4s, transform .4s;
+      --c: var(--acc)
+    }
+
+    .slide.show {
+      display: flex
+    }
+
+    .slide.in {
+      opacity: 1;
+      transform: none
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--c);
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase
+    }
+
+    .tag b {
+      background: var(--c);
+      color: #0b1020;
+      border-radius: 6px;
+      padding: 2px 8px
+    }
+
+    h1 {
+      font-size: 44px;
+      line-height: 1.15
+    }
+
+    h2 {
+      font-size: 30px;
+      line-height: 1.2
+    }
+
+    .sub {
+      color: var(--mut);
+      font-size: 18px
+    }
+
+    .grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      min-height: 0
+    }
+
+    .grid.one {
+      grid-template-columns: 1fr
+    }
+
+    .grid.wide {
+      grid-template-columns: 5fr 6fr
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+      overflow: auto;
+      min-height: 0
+    }
+
+    .card h3 {
+      font-size: 13px;
+      color: var(--mut);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 10px
+    }
+
+    pre {
+      font: 13.5px/1.55 "Cascadia Code", Consolas, monospace;
+      white-space: pre;
+      color: #d6defa
+    }
+
+    .k {
+      color: #c792ea
+    }
+
+    .s {
+      color: #c3e88d
+    }
+
+    .c {
+      color: #6b7aa8;
+      font-style: italic
+    }
+
+    .n {
+      color: #f78c6c
+    }
+
+    .f {
+      color: #82aaff
+    }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 17px;
+      line-height: 1.45
+    }
+
+    li::before {
+      content: "▸";
+      color: var(--c);
+      margin-right: 10px
+    }
+
+    li b {
+      color: #fff
+    }
+
+    .imgbox {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      justify-content: center
+    }
+
+    .imgbox img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #fff;
+      cursor: zoom-in;
+      min-height: 0
+    }
+
+    .imgs {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%
+    }
+
+    .imgs img {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 8px;
+      cursor: zoom-in
+    }
+
+    .cap {
+      font-size: 12px;
+      color: var(--mut)
+    }
+
+    .owner {
+      position: absolute;
+      right: 56px;
+      bottom: 16px;
+      font-size: 14px;
+      color: var(--mut)
+    }
+
+    .owner b {
+      color: var(--c)
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px
+    }
+
+    .stat {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px
+    }
+
+    .stat .v {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--c)
+    }
+
+    .stat .l {
+      font-size: 13px;
+      color: var(--mut);
+      margin-top: 4px
+    }
+
+    .center {
+      justify-content: center;
+      align-items: flex-start
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16px
+    }
+
+    th,
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left
+    }
+
+    th {
+      color: var(--mut);
+      font-size: 12px;
+      text-transform: uppercase
+    }
+
+    .good {
+      color: var(--ok);
+      font-weight: 700
+    }
+
+    .bad {
+      color: #f87171;
+      font-weight: 700
+    }
+
+    #hint {
+      position: fixed;
+      bottom: 14px;
+      left: 56px;
+      font-size: 12px;
+      color: var(--mut);
+      z-index: 10
+    }
+
+    #num {
+      position: fixed;
+      bottom: 12px;
+      right: 20px;
+      font-size: 13px;
+      color: var(--mut);
+      z-index: 10
+    }
+
+    #lb {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      cursor: zoom-out
+    }
+
+    #lb img {
+      max-width: 96vw;
+      max-height: 94vh;
+      background: #fff;
+      border-radius: 8px
+    }
+  </style>
+</head>
+
+<body>
+  <div id="timeline">
+    <div class="brand">Lab 1 · AirPassengers</div>
+    <div class="tl" id="tl"></div>
+  </div>
+  <div id="stage"></div>
+  <div id="progress"></div>
+  <div id="hint">← / → chuyển slide · F toàn màn hình · bấm ảnh để phóng to · Home/End</div>
+  <div id="num"></div>
+  <div id="lb"><img alt="Ảnh phóng to" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+  </div>
+
+  <script>
+    // ---------- Dữ liệu ----------
+    const FIG = "../output/figures/";
+    const SECTIONS = [
+      { id: "open", label: "Mở đầu", color: "#6ea8ff" },
+      { id: "bt1", label: "BT1 · ACF/PACF", color: "#60a5fa" },
+      { id: "bt2", label: "BT2 · White Noise", color: "#a78bfa" },
+      { id: "bt3", label: "BT3 · Phân rã", color: "#34d399" },
+      { id: "bt4", label: "BT4 · Chất lượng DL", color: "#fbbf24" },
+      { id: "bt5", label: "BT5 · Trực quan hóa", color: "#f472b6" },
+      { id: "end", label: "Kết luận", color: "#4ade80" }
+    ];
+    const img = (f, cap) => ({ f, cap });
+    const SLIDES = [
+      {
+        sec: "open", type: "title", owner: "Lê Minh Tân (Leader)", title: "Lab 1: Khám phá & Làm sạch chuỗi thời gian",
+        sub: "Bộ dữ liệu AirPassengers (1949–1960) · Chương 2 – Phân tích chuỗi thời gian",
+        stats: [["144", "quan sát theo tháng"], ["104 → 622", "nghìn hành khách"], ["5", "bài tập BT1→BT5"]]
+      },
+      {
+        sec: "open", title: "Dữ liệu gốc AirPassengers", owner: "Lê Minh Tân (Leader)",
+        bullets: ["<b>144 tháng</b> liên tục, 1949-01 → 1960-12, tần suất <b>MS</b>, không NaN, không trùng, không âm",
+          "Thấp nhất <b>104</b> (1949-11) → cao nhất <b>622</b> (1960-07), gấp <b>5.98 lần</b>",
+          "Mean <b>280.30</b>, Std <b>119.97</b> (CV 42.8%) → xu hướng tăng + mùa vụ rất rõ",],
+        code: `df = pd.read_csv(RAW_PATH)
+df["Month"] = pd.to_datetime(df["Month"], format="%Y-%m")
+df = (df.sort_values("Month")
+        .set_index("Month")[["#Passengers"]]
+        .asfreq("MS"))        # không shuffle
+print(df.head()); df.info()`,
+        imgs: [img("01_raw_overview.png", "01_raw_overview.png — tổng quan chuỗi gốc")]
+      },
+
+      // ---- BT1
+      {
+        sec: "bt1", title: "BT1 · Tính ACF & PACF đến 40 lags", owner: "Lưu Nhựt Tân",
+        bullets: ["Mục tiêu: chuỗi có tự tương quan mạnh không? có trend/mùa vụ không? lag nào quan trọng?",
+          "Tính trên chuỗi sạch <code>airpassengers_clean.csv</code>, ngưỡng 95% CI nhiễu trắng <b>±0.1633</b>",
+          "PACF dùng <code>method='ywm'</code>"],
+        code: `from statsmodels.tsa.stattools import acf, pacf
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+
+LAGS = 40
+acf_vals  = acf(series, nlags=LAGS, fft=False)
+pacf_vals = pacf(series, nlags=LAGS, method="ywm")
+ci = 1.96 / np.sqrt(len(series))      # ±0.1633
+
+plot_acf(series,  lags=LAGS, alpha=0.05, ax=ax_a)
+plot_pacf(series, lags=LAGS, alpha=0.05,
+          method="ywm", ax=ax_p)`,
+        imgs: [img("08_acf_pacf_airpassengers.png", "08_acf_pacf_airpassengers.png")]
+      },
+      {
+        sec: "bt1", title: "BT1 · Kết luận: 3 câu hỏi", owner: "Lưu Nhựt Tân",
+        bullets: ["<b>Tự tương quan mạnh?</b> Có — <b>40/40 lag</b> vượt ngưỡng 95% CI; <b>ACF(1) = 0.9508</b>, vẫn 0.1741 ở lag 40 → không phải White Noise",
+          "<b>Trend & mùa vụ?</b> ACF giảm rất chậm (non-stationary) + đỉnh đúng tại bội số 12: <b>ACF(12)=0.7548, ACF(24)=0.5224, ACF(36)=0.3231</b>",
+          "<b>Lag quan trọng nhất?</b> Lag 1 (ACF=PACF=0.9508), lag 12 và lag 13 (PACF = −0.4650) → gợi ý sai phân d=1 và chu kỳ s=12"],
+        stats: [["0.9508", "ACF(1)"], ["0.7548", "ACF(12)"], ["40/40", "lag vượt 95% CI"], ["14/40", "vượt dải Bartlett"]]
+      },
+
+      // ---- BT2
+      {
+        sec: "bt2", title: "BT2 · Sinh White Noise & kiểm tra ACF", owner: "Phạm Ngọc Phước",
+        bullets: ["Sinh <b>1000 điểm</b> N(0,1) bằng NumPy, <b>seed = 42</b> (tái lập)",
+          "Ngưỡng 95% CI: <b>±1.96/√n = ±0.06198</b>",
+          "Chỉ <b>1/40 lag (2.50%)</b> vượt ngưỡng (lag 20, ACF = −0.0639) → đúng mức sai số ngẫu nhiên ≤ 5%"],
+        code: `np.random.seed(42)
+wn = np.random.normal(0.0, 1.0, size=1000)
+
+acf_vals = acf(wn, nlags=40, fft=False)
+ci = 1.96 / np.sqrt(len(wn))          # ±0.06198
+exceed = [k for k in range(1, 41)
+          if abs(acf_vals[k]) > ci]
+pct = len(exceed) / 40 * 100
+print(f"% lag vượt 95% CI = {pct:.2f}%")   # 2.50%`,
+        imgs: [img("09_acf_white_noise.png", "09_acf_white_noise.png")]
+      },
+      {
+        sec: "bt2", title: "BT2 · So sánh White Noise vs AirPassengers", owner: "Phạm Ngọc Phước", wide: true,
+        table: {
+          head: ["Tiêu chí", "White Noise (n=1000)", "AirPassengers (n=144)"], rows: [
+            ["% lag vượt 95% CI", "<span class='good'>2.50% (1/40)</span>", "<span class='bad'>100% (40/40)</span>"],
+            ["Độ lớn ACF", "max |ACF| = 0.0639", "ACF(1) = 0.9508 → 0.1741 (lag 40)"],
+            ["Xu hướng", "Âm–dương ngẫu nhiên quanh 0", "Toàn dương, giảm chậm (non-stationary)"],
+            ["Mùa vụ", "Không có chu kỳ", "Đỉnh tại lag 12 / 24 / 36"],
+            ["Dự báo được?", "Không (nhiễu thuần túy)", "Có cấu trúc trend + mùa vụ → phù hợp"]]
+        },
+        imgs: [img("10_acf_comparison.png", "10_acf_comparison.png — cùng thang trục tung")]
+      },
+
+      // ---- BT3
+      {
+        sec: "bt3", title: "BT3 · Phân rã Classical Multiplicative (period = 12)", owner: "Vũ Đức Vinh",
+        bullets: ["<b>Vì sao multiplicative?</b> Biên độ mùa vụ tăng theo trend: 44 nghìn (1949) → 232 nghìn (1960), gấp <b>5.27 lần</b>",
+          "Phần dư ổn định hơn mô hình cộng: Late/Early <b>0.94×</b> so với 1.37×; Ljung-Box Q(12) giảm <b>4.2 lần</b> (61.83 vs 259.75)",
+          "Tùy chọn đối chiếu STL trên <code>np.log</code> (không mất 6 tháng đầu/cuối)"],
+        code: `from statsmodels.tsa.seasonal import seasonal_decompose, STL
+
+res = seasonal_decompose(series,
+                         model="multiplicative",
+                         period=12)
+# Y = Trend × Seasonal × Residual
+print(res.resid.dropna().describe())
+
+stl = STL(np.log(series), period=12,
+          seasonal=13, robust=True).fit()`,
+        imgs: [img("07_decomposition.png", "07_decomposition.png — Observed / Trend / Seasonal / Residual")]
+      },
+      {
+        sec: "bt3", title: "BT3 · Kết luận 3 ý", owner: "Vũ Đức Vinh",
+        bullets: ["<b>Xu hướng:</b> tăng mạnh, đều — Trend <b>126.79 → 475.04</b> nghìn (gấp 3.75 lần), chững nhẹ quanh 1958",
+          "<b>Mùa vụ:</b> rất mạnh, chu kỳ 12 tháng — đỉnh <b>tháng 8 (1.2104)</b>, <b>tháng 7 (1.2038)</b>; đáy <b>tháng 11 (0.8131)</b>",
+          "<b>Residual:</b> mean ≈ <b>0.9982</b>, std ≈ 0.0404, nhưng <b>chưa hoàn toàn là White Noise</b> (Ljung-Box Q(12)=61.83, p≈1.05×10⁻⁸); dao động quanh 1955 do 4 tháng bị nội suy ở BT4"],
+        stats: [["3.75×", "Trend tăng"], ["1.2104", "hệ số tháng 8"], ["0.8131", "hệ số tháng 11"], ["0.9982", "mean residual"]]
+      },
+
+      // ---- BT4
+      {
+        sec: "bt4", title: "BT4 · Giả lập NaN & xử lý missing", owner: "Bùi Thị Minh Trang",
+        bullets: ["Chuỗi gốc 0 NaN → giả lập <b>9 NaN (6.25%)</b>: 5 điểm lẻ + 1 đoạn 4 tháng (1955-05 → 08), <b>seed=42</b>",
+          "<b>ffill:</b> MAE <b>43.00</b>, RMSE 51.33 → tạo đoạn bậc ngang giả",
+          "<b>Interpolation:</b> MAE <b>22.19</b>, RMSE 30.33 → giảm <b>48.4% MAE</b>, giữ đúng xu hướng",
+          "Cấm <code>dropna()</code> và điền mean toàn cục"],
+        code: `df_miss = df.copy()
+df_miss.iloc[positions, 0] = np.nan
+print(df_miss.isna().sum())            # 9
+
+df_ffill  = df_miss.ffill().bfill()
+df_interp = (df_miss
+    .interpolate(method="linear")
+    .bfill().ffill())
+
+mae = (df_interp - df).abs().mean()    # 22.19`,
+        imgs: [img("02_missing_vs_ffill.png", "02_missing_vs_ffill.png"), img("02b_missing_vs_interpolation.png", "02b_missing_vs_interpolation.png")]
+      },
+      {
+        sec: "bt4", title: "BT4 · Phát hiện outliers: Rolling vs Z-score vs IQR", owner: "Bùi Thị Minh Trang",
+        bullets: ["Chèn <b>4 spike</b>: 1951-02, 1954-03, 1956-12, 1958-11",
+          "<b>Rolling ±2.5σ (window=12):</b> <span class='good'>4/4</span> (TP=4, FP=0)",
+          "<b>Global IQR:</b> chỉ <span class='bad'>1/4</span> — rào toàn cục quá rộng do trend",
+          "<b>Global Z-score (|Z|&gt;3):</b> <span class='bad'>0/4</span> — std toàn cục bị phình bởi xu hướng",
+          "Sau khi thay 4 điểm bằng nội suy: RMSE <b>41.82 → 8.65</b> (−79.31%)"],
+        code: `r_mean = s.rolling(12, center=True, min_periods=3).mean()
+r_std  = s.rolling(12, center=True, min_periods=3).std()
+m_roll = (s - r_mean).abs() > 2.5 * r_std
+
+z = (s - s.mean()) / s.std()
+m_z = z.abs() > 3.0
+
+q1, q3 = s.quantile([.25, .75])
+iqr = q3 - q1
+m_iqr = (s < q1 - 1.5*iqr) | (s > q3 + 1.5*iqr)`,
+        imgs: [img("03_outliers_detection.png", "03_outliers_detection.png")]
+      },
+
+      // ---- BT5
+      {
+        sec: "bt5", title: "BT5 · Line chart & Rolling Mean/Std (window = 12)", owner: "Lê Thị Kim Chi",
+        bullets: ["Rolling Mean đi lên đều → <b>xu hướng tăng</b> rõ rệt", "Rolling Std mở rộng dần (đỉnh ≈ <b>84.6</b> vào 1960-09) → biến động mang tính <b>nhân</b> hơn là cộng"],
+        code: `roll_mean = series.rolling(window=12).mean()
+roll_std  = series.rolling(window=12).std()
+
+ax.plot(series.index, series, label="Passengers")
+ax.plot(roll_mean, label="Rolling Mean (12)")
+ax.plot(roll_std, "--", label="Rolling Std (12)")`,
+        imgs: [img("04_line_rolling.png", "04_line_rolling.png")]
+      },
+      {
+        sec: "bt5", title: "BT5 · Seasonal plot & Heatmap seasonality", owner: "Lê Thị Kim Chi",
+        bullets: ["Chu kỳ lặp theo năm: <b>cao điểm T6–T8</b>, <b>thấp điểm T11–T2</b>", "Heatmap (tháng × năm) cho thấy màu đậm dần theo năm và đậm nhất vào mùa hè"],
+        code: `frame = pd.DataFrame({"year": s.index.year,
+                      "month": s.index.month,
+                      "value": s.values})
+pivot = frame.pivot_table(index="month",
+                          columns="year",
+                          values="value")
+sns.heatmap(pivot, annot=True, fmt=".0f",
+            cmap="YlGnBu", ax=ax)`,
+        imgs: [img("05_seasonal_plot.png", "05_seasonal_plot.png"), img("06_seasonality_heatmap.png", "06_seasonality_heatmap.png")]
+      },
+      {
+        sec: "bt5", title: "BT5 · Kết luận trực quan hóa", owner: "Lê Thị Kim Chi",
+        bullets: ["<b>Xu hướng chung:</b> tăng rõ rệt 1949 → 1960 (104 → 622)",
+          "<b>Mùa vụ nổi bật:</b> cao điểm mùa hè, thấp điểm cuối/đầu năm, lặp lại hằng năm",
+          "<b>Bất thường:</b> không có điểm lệch pha đột ngột; biên độ mở rộng theo thời gian → mô hình <b>nhân</b>"]
+      },
+
+      // ---- Kết luận
+      {
+        sec: "end", type: "end", title: "Kết luận: dữ liệu có phù hợp để dự báo không?", owner: "Lê Minh Tân (Leader)",
+        table: {
+          head: ["Nguyên nhân", "Bằng chứng ngắn gọn", "Đánh giá"], rows: [
+            ["Dữ liệu sạch, liên tục", "144 tháng, 0 NaN; Interpolation giảm 48.4% MAE; Rolling bắt 4/4 spike", "<span class='good'>Đạt chuẩn</span>"],
+            ["Không phải White Noise", "40/40 lag vượt 95% CI (WN chỉ 2.50%); ACF(1) = 0.9508", "<span class='good'>Rất tốt</span>"],
+            ["Trend + mùa vụ rõ", "Trend tăng 3.75×; mùa vụ s=12 (đỉnh T7–T8, đáy T11); dạng nhân", "<span class='good'>Rất rõ ràng</span>"],
+            ["Chuỗi không dừng", "Mean và phương sai đều tăng; phần dư còn tự tương quan (p &lt; 0.05)", "<span style='color:#fbbf24;font-weight:700'>Cần tiền xử lý</span>"],
+            ["<b>KẾT LUẬN</b>", "<b>Phù hợp để dự báo</b> — cần Log + sai phân (d=1, D=1, s=12)", "<span class='good'>Hướng SARIMA / Holt-Winters</span>"]]
+        }
+      }
+    ];
+
+    // ---------- Dựng giao diện ----------
+    const stage = document.getElementById("stage"), tl = document.getElementById("tl");
+    const secIdx = id => SECTIONS.findIndex(s => s.id === id);
+    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    function highlight(code) {
+      const kw = /\b(import|from|as|for|in|if|else|def|return|print|with|and|or|not|True|False|None)\b/;
+      return code.split("\n").map(line => {
+        const ci = line.search(/#/);
+        let main = ci >= 0 ? line.slice(0, ci) : line, com = ci >= 0 ? line.slice(ci) : "";
+        main = esc(main)
+          .replace(/(&quot;|"[^"]*"|'[^']*')/g, m => m === "&quot;" ? m : `<span class="s">${m}</span>`)
+          .replace(/(\b\d+\.?\d*\b)/g, '<span class="n">$1</span>')
+          .replace(new RegExp(kw.source, "g"), '<span class="k">$1</span>')
+          .replace(/\b([A-Za-z_]\w*)(?=\()/g, '<span class="f">$1</span>');
+        return main + (com ? `<span class="c">${esc(com)}</span>` : "");
+      }).join("\n");
+    }
+
+    SLIDES.forEach((d, i) => {
+      const s = document.createElement("section");
+      s.className = "slide"; s.style.setProperty("--c", SECTIONS[secIdx(d.sec)].color);
+      const tag = `<div class="tag"><b>${SECTIONS[secIdx(d.sec)].label.split(" ·")[0]}</b> ${SECTIONS[secIdx(d.sec)].label}</div>`;
+      let html = tag;
+      if (d.type === "title") {
+        html += `<div class="center" style="flex:1;display:flex;flex-direction:column;gap:20px"><h1>${d.title}</h1><p class="sub">${d.sub}</p>
+      <div class="stats" style="width:100%;margin-top:20px">${d.stats.map(x => `<div class="stat"><div class="v">${x[0]}</div><div class="l">${x[1]}</div></div>`).join("")}</div></div>`;
+      } else {
+        html += `<h2>${d.title}</h2>`;
+        if (d.table) {
+          html += `<div class="grid ${d.imgs ? "" : "one"}" style="grid-template-columns:${d.imgs ? "1fr 1fr" : "1fr"}"><div class="card"><table><tr>${d.table.head.map(h => `<th>${h}</th>`).join("")}</tr>${d.table.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div>${d.imgs ? imgBlock(d.imgs) : ""}</div>`;
+        } else if (d.code && (d.imgs)) {
+          html += `<div class="grid wide"><div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+        <div class="card"><ul>${d.bullets.map(b => `<li>${b}</li>`).join("")}</ul></div>
+        <div class="card" style="flex:1"><h3>Code chính (notebook)</h3><pre>${highlight(d.code)}</pre></div></div>${imgBlock(d.imgs)}</div>`;
+        } else if (d.code) {
+          html += `<div class="grid"><div class="card"><ul>${d.bullets.map(b => `<li>${b}</li>`).join("")}</ul></div><div class="card"><h3>Code</h3><pre>${highlight(d.code)}</pre></div></div>`;
+        } else {
+          html += `<div class="grid one"><div class="card"><ul>${d.bullets.map(b => `<li>${b}</li>`).join("")}</ul></div></div>`;
+          if (d.stats) html += `<div class="stats">${d.stats.map(x => `<div class="stat"><div class="v">${x[0]}</div><div class="l">${x[1]}</div></div>`).join("")}</div>`;
+        }
+      }
+      html += `<div class="owner">Phụ trách: <b>${d.owner}</b></div>`;
+      s.innerHTML = html; stage.appendChild(s);
+    });
+    function imgBlock(imgs) {
+      return `<div class="card"><div class="imgs">${imgs.map(m => `<div style="flex:1;display:flex;flex-direction:column;gap:4px;min-height:0"><img src="${FIG + m.f}" alt="${m.cap}"><div class="cap">${m.cap}</div></div>`).join("")}</div></div>`;
+    }
+    // slide có code + bảng/bullets-only đã xử lý ở trên; slide "end" dùng code đơn
+    SECTIONS.forEach((s, i) => {
+      const n = document.createElement("div"); n.className = "node"; n.style.setProperty("--c", s.color);
+      n.innerHTML = `<div class="dot"></div><div class="lbl">${s.label}</div>`;
+      n.onclick = () => go(SLIDES.findIndex(d => d.sec === s.id)); tl.appendChild(n);
+    });
+
+    // ---------- Điều hướng ----------
+    const slides = [...document.querySelectorAll(".slide")];
+    let cur = 0;
+    function go(i) {
+      cur = Math.max(0, Math.min(SLIDES.length - 1, i));
+      slides.forEach((el, k) => { if (k === cur) { el.classList.add("show"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in"))); } else el.classList.remove("show", "in"); });
+      const si = secIdx(SLIDES[cur].sec);
+      [...tl.children].forEach((n, k) => { n.classList.toggle("active", k === si); n.classList.toggle("done", k <= si); });
+      document.getElementById("progress").style.width = ((cur + 1) / SLIDES.length * 100) + "%";
+      document.getElementById("num").textContent = `${cur + 1} / ${SLIDES.length}`;
+      location.hash = cur + 1;
+    }
+    document.addEventListener("keydown", e => {
+      if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+      else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+      else if (e.key === "Home") go(0); else if (e.key === "End") go(SLIDES.length - 1);
+      else if (e.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+      else if (e.key === "Escape") document.getElementById("lb").style.display = "none";
+    });
+    const lb = document.getElementById("lb");
+    document.addEventListener("click", e => { if (e.target.matches(".slide img")) { lb.querySelector("img").src = e.target.src; lb.style.display = "flex"; } });
+    lb.onclick = () => lb.style.display = "none";
+    go((parseInt(location.hash.slice(1)) || 1) - 1);
+  </script>
+</body>
+
+</html>

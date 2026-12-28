@@ -153,8 +153,9 @@ lab1-time-series-eda/
 │   ├── data_quality.py                  # Missing values & Outliers (BT4)
 │   ├── visualization.py                 # Line, rolling, seasonal plot, heatmap (BT5)
 │   ├── decomposition.py                 # Classical / STL decomposition (BT3)
-│   └── autocorrelation.py               # ACF/PACF & White Noise comparison (BT1, BT2)
-├── outputs/
+│   ├── autocorrelation.py               # ACF/PACF & White Noise comparison (BT1, BT2)
+│   └── _acf_helpers.py                  # Helper nội bộ cho ACF/PACF & White Noise (giữ <= 200 dòng)
+├── output/
 │   ├── figures/                         # Toàn bộ biểu đồ đầu ra
 │   │   ├── 01_raw_overview.png
 │   │   ├── 02_missing_vs_ffill.png
@@ -169,6 +170,7 @@ lab1-time-series-eda/
 │   │   └── 10_acf_comparison.png
 │   └── report.md                        # Báo cáo tổng hợp 7 mục (BT6)
 ├── tests/
+│   ├── conftest.py                      # Cấu hình Matplotlib backend headless ('Agg') cho pytest
 │   ├── test_data_loader.py              # Kiểm tra nạp CSV, DatetimeIndex tăng dần, freq='MS', đủ 144 dòng
 │   ├── test_data_quality.py             # Kiểm tra không mutate df gốc, NaN giả lập, ffill/interpolation, outliers
 │   ├── test_visualization.py            # Kiểm tra xuất đủ 3 biểu đồ BT5 (04..06) ở dpi=150 và không mutate df gốc
@@ -176,6 +178,7 @@ lab1-time-series-eda/
 │   ├── test_autocorrelation.py          # Kiểm tra ACF/PACF đủ 40 lags, White Noise 1000 điểm tái lập với seed=42
 │   └── test_pipeline.py                 # Smoke test: chạy pipeline tạo đủ airpassengers_clean.csv & 11 biểu đồ
 ├── main.py                              # Entry point chạy toàn bộ pipeline
+├── pytest.ini                           # Cấu hình pythonpath = . và testpaths = tests
 └── requirements.txt                     # Danh sách thư viện Python cần thiết
 ```
 
@@ -235,3 +238,52 @@ Luồng dữ liệu tuân theo trình tự chuẩn Chương 1 (**tiền xử lý
 | **5. Tự tương quan (BT1)** | `airpassengers_clean.csv` | Tính ACF/PACF đến `40 lags`, tìm lag nổi bật | `08_acf_pacf_airpassengers.png` |
 | **6. White Noise (BT2)** | `white_noise` (1000 pts) + `df_clean` | Vẽ ACF với dải 95%, so sánh trực quan và đối chiếu | `09_...png`, `10_...png` |
 | **7. Tổng hợp báo cáo (BT6)** | `outputs/figures/*.png` + log chỉ số | Viết phân tích, 5 dòng so sánh White Noise & kết luận tính sẵn sàng dự báo | `outputs/report.md` |
+
+---
+
+## 3. Hướng dẫn Chạy Pipeline & Kiểm thử (Execution & Testing)
+
+Tất cả các lệnh bên dưới chạy từ thư mục gốc **`Lab1/`** sau khi đã kích hoạt môi trường ảo (`.venv`).
+
+### 3.1. Cài đặt thư viện phụ thuộc
+```bash
+pip install -r requirements.txt
+```
+
+### 3.2. Chạy toàn bộ pipeline (`main.py`)
+Thực thi tuần tự toàn bộ quy trình CRISP-DM (`data_loader` → `data_quality` → `visualization` → `decomposition` → `autocorrelation`), in tóm tắt chỉ số chẩn đoán ra console và sinh đủ `data/processed/airpassengers_clean.csv` cùng 11 biểu đồ PNG tại `output/figures/`:
+
+```bash
+python main.py
+```
+
+### 3.3. Chạy bộ kiểm thử tự động (`tests/`)
+Dự án đã cấu hình sẵn `pytest.ini` (`pythonpath = .`) và `tests/conftest.py` (backend headless `Agg` cho Matplotlib).
+
+- **Chạy toàn bộ 6 tệp kiểm thử (23 unit test & smoke test):**
+  ```bash
+  pytest -v
+  ```
+  *(Hoặc dùng tường minh Python trong `.venv`: `python -m pytest -v`)*
+
+- **Chạy riêng từng module kiểm thử:**
+  ```bash
+  pytest tests/test_data_loader.py -v        # BT1 (bước 1): nạp & chuẩn hóa dữ liệu
+  pytest tests/test_data_quality.py -v       # BT4: missing values & outliers
+  pytest tests/test_visualization.py -v      # BT5: line, rolling, seasonal & heatmap
+  pytest tests/test_decomposition.py -v      # BT3: Classical Multiplicative & STL
+  pytest tests/test_autocorrelation.py -v    # BT1 & BT2: ACF/PACF & White Noise
+  pytest tests/test_pipeline.py -v           # End-to-end smoke test (main.py -> CSV + 11 PNG)
+  ```
+
+### 3.4. Kiểm tra tính tái lập end-to-end (Reproducibility Check)
+Chạy liền mạch pipeline và toàn bộ bộ test để xác nhận mọi đầu ra đều tái lập sạch:
+
+- **Windows PowerShell:**
+  ```powershell
+  python main.py; if ($?) { pytest -v }
+  ```
+- **CMD / Bash:**
+  ```bash
+  python main.py && pytest -v
+  ```
